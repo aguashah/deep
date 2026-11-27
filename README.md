@@ -17,8 +17,10 @@ A native iPhone app that trains your breath hold with short, game-like lessons: 
 | 🫧 | **Session screen** | Soft, slowly morphing blobs in one colour (three layers, the outer ones trailing behind the core) that swell and shrink with each breath, with tiny bubbles drifting past while you hold. Nothing written on the orb, just one quiet line beneath it. Haptics and soft chimes so you can train with your eyes closed, 3-2-1 countdown before holds, screen stays awake. |
 | 🧘 | **Free practice** | Any exercise any time, with your own settings (box side length, table rounds and hold %, hold goal…). |
 | 💡 | **Tips** | 57 short guides across safety, basics, technique, mind, science, training, water safety and the ocean. |
-| 🫧 | **Launch** | Bubbles rise out of the dark with soft bubble sounds, a blob forms the logo, then it sinks away into the app. |
-| 🎵 | **Sound** | A calm ocean soundtrack on the home screens (surf, a drifting pad, soft bubble bells), generated live so it never loops and needs no licence. It fades out during lessons. Game-style sound effects for buttons, right and wrong answers, finished lessons, records and rank-ups. Music, effects, session chimes and haptics each have a toggle. |
+| 🫧 | **Launch** | Bubbles rise out of the dark with realistic bubble sounds (modelled on how real bubbles ring and rise), a blob forms the logo, then it sinks away into the app. |
+| ✨ | **Animations** | Content floats up into place one item after another on every screen (path nodes, tiles, tips, cards, quiz answers, results), phase labels crossfade, the orb grows in. Reduce Motion turns it into simple fades. |
+| 🎵 | **Music** | Soothing lo-fi with an underwater feel, generated live so it never plays the same way twice and needs no licence: electric-piano chords two bars each, soft bass, a quiet swung beat, bell notes drifting through an echo, a slight tape wobble. It never just stops: full on the home screens, quieter in lessons, and quiet and muffled (like hearing it underwater) during breathing exercises, gliding between levels. |
+| 🔊 | **Sound effects** | Game-style sounds for buttons, quiz answers, finished lessons, new records and rank-ups, plus breathing chimes in sessions. Music, effects, chimes and haptics each have a toggle. Plays with the silent switch on and mixes with your own music. |
 | ⚠️ | **Overtraining warnings** | A daily load meter. Warns before a second table, a second max attempt within 20 h, a heavy-load day or a 9th lesson, and nudges a break after 4 lessons in 45 min. Never blocks: you choose. |
 | 🏆 | **Ranks** | 12 tiers with 3 divisions each: Land Lubber → Paddler → Surfer → Snorkeler → Diver → Freediver, then the animals: Sea Otter → Dolphin → Emperor Penguin → Weddell Seal → Sperm Whale → Beaked Whale. Each recolours the app, deeper and more bioluminescent as you sink. |
 | 📈 | **Me** | Best hold, hold history chart, streak, lessons, total time held, today's load, settings. |
@@ -51,6 +53,11 @@ open Deep.xcodeproj
 
 ## Status
 
-**v0.3, running on my iPhone.** v0.3: calm blob breathing visual, bubble launch screen with bubble sounds, smooth entry animations throughout, music now plays with the silent switch on. v0.2: single-colour breathing orb, ocean music and sound effects, 3 reading units (mind, water safety, ocean smarts), quizzes always come after their card. 0 warnings, 28 tests pass.
+**v0.4, running on my iPhone.** 0 warnings, 29 tests pass (including one that listens to 30 s of the music and fails on any click or crackle).
 
-**Own music:** drop a licensed `.mp3` or `.m4a` into `Deep/Resources/`, run `xcodegen generate` and rebuild, and it loops instead of the generated soundtrack. NCS tracks are only free for videos and streams; putting them in an app needs a licence from [ncs.io/licensing](https://ncs.io/licensing).
+- v0.4: lo-fi music instead of ocean sounds, realistic bubble sounds, music steps down in lessons and sessions instead of stopping, no crackle.
+- v0.3: calm blob breathing visual, bubble launch screen, entry animations everywhere, music plays with the silent switch on.
+- v0.2: one-colour orb, music and sound effects, 3 reading units (mind, water safety, ocean smarts), quizzes always after their card.
+- v0.1: first build.
+
+**Own music:** drop a licensed `.mp3` or `.m4a` into `Deep/Resources/`, run `xcodegen generate` and rebuild, and it loops instead of the generated music. NCS tracks are only free for videos and streams; putting them in an app needs a licence from [ncs.io/licensing](https://ncs.io/licensing).
