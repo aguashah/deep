@@ -284,7 +284,8 @@ struct PracticeSessionView: View {
             }
         }
         .screenBackground()
-        .onDisappear { ProgressStore.syncTheme(ctx) }
+        .onAppear { Music.shared.suspend() }
+        .onDisappear { ProgressStore.syncTheme(ctx); Music.shared.resume() }
         .confirmationDialog("Stop this session?", isPresented: $confirmQuit, titleVisibility: .visible) {
             Button("Stop", role: .destructive) { dismiss() }
             Button("Keep going", role: .cancel) {}

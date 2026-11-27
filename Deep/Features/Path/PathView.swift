@@ -61,7 +61,8 @@ struct PathView: View {
     }
 
     private func open(_ lesson: Lesson) {
-        if let u = user, let w = TrainingLoad.warningBeforeStarting(lesson.intensity, events: u.loadEvents, now: .now) {
+        // Reading-only lessons never tax the body, so they skip the training-load warnings.
+        if !lesson.isTheory, let u = user, let w = TrainingLoad.warningBeforeStarting(lesson.intensity, events: u.loadEvents, now: .now) {
             pendingWarning = (w, lesson)
         } else {
             playing = lesson
@@ -221,7 +222,7 @@ private struct NodeStyle: ButtonStyle {
         }
         .frame(width: size, height: size + 7)
         .animation(.spring(response: 0.18, dampingFraction: 0.6), value: pressed)
-        .onChange(of: pressed) { _, now in if now { Haptics.tap() } }
+        .onChange(of: pressed) { _, now in if now { Haptics.tap(); SFX.play(.tap) } }
     }
 }
 

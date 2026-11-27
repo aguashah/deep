@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(\.modelContext) private var ctx
     @Query(sort: \UserProfile.createdAt) private var profiles: [UserProfile]
+    @Environment(\.scenePhase) private var scenePhase
 
     private var active: UserProfile? { profiles.first(where: \.isActive) ?? profiles.first }
 
@@ -30,7 +31,9 @@ struct RootView: View {
         .task {
             _ = ProgressStore.profile(ctx)
             ProgressStore.syncTheme(ctx)
+            Music.shared.update()
         }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Music.shared.update() } }
     }
 
     private var stateKey: String {
@@ -59,6 +62,6 @@ struct MainTabs: View {
             Tab("Tips", systemImage: "lightbulb.fill", value: AppTab.tips) { TipsView() }
             Tab("Me", systemImage: "person.crop.circle.fill", value: AppTab.me) { MeView() }
         }
-        .onChange(of: tab) { Haptics.tick() }
+        .onChange(of: tab) { Haptics.tick(); SFX.play(.tab) }
     }
 }

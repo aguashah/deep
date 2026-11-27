@@ -69,6 +69,7 @@ struct CelebrationView: View {
             }
         }
         .onAppear {
+            if !outcome.promoted { SFX.play(outcome.newPB != nil ? .record : (outcome.passed ? .complete : .fail)) }
             withAnimation(.spring(response: 0.5, dampingFraction: 0.55)) { pop = true }
             withAnimation(.easeOut(duration: 0.9).delay(0.2)) { shownScore = outcome.average }
         }

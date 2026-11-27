@@ -60,7 +60,7 @@ struct SessionView: View {
                 Text("Ready?").font(.dp(34, .heavy)).foregroundStyle(.white)
                 Text(exercise.instructions).font(.dp(15, .semibold)).foregroundStyle(Color.dpTextDim)
             } else if let p = runner.phase {
-                Text(p.label).font(.dp(34, .heavy)).foregroundStyle(p.kind == .hold ? Color.dpBlueLight : .white)
+                Text(p.label).font(.dp(34, .heavy)).foregroundStyle(.white)
                     .contentTransition(.opacity)
                 Text(upcomingHint ?? p.hint).font(.dp(15, .semibold)).foregroundStyle(Color.dpTextDim)
             }
@@ -79,11 +79,9 @@ struct SessionView: View {
 
     private var orb: some View {
         let p = runner.phase
-        let pastTarget = p?.isOpenEnded == true && p?.target.map { runner.elapsed >= $0 } == true
         return ZStack {
             BreathOrb(kind: runner.started && !runner.finished ? p?.kind : nil,
-                      progress: runner.started && !runner.finished ? runner.progress : (runner.finished ? 1 : 0),
-                      pastTarget: pastTarget)
+                      progress: runner.started && !runner.finished ? runner.progress : (runner.finished ? 1 : 0))
             VStack(spacing: 2) {
                 Text(bigNumber).font(.system(size: 60, weight: .heavy, design: .rounded)).monospacedDigit()
                     .foregroundStyle(.white).contentTransition(.numericText())
@@ -128,7 +126,7 @@ struct SessionView: View {
                     let done = r - 1 < runner.holds.count
                     let ok = done && runner.holds[r - 1].completed
                     Capsule()
-                        .fill(done ? (ok ? Color.dpBlue : Color.dpOrange) : (r == current ? Color.dpBlueLight.opacity(0.5) : Color.dpCardRaised))
+                        .fill(Color.dpBlue.opacity(done ? (ok ? 1 : 0.45) : (r == current ? 0.3 : 0.12)))
                         .frame(height: 10)
                 }
             }

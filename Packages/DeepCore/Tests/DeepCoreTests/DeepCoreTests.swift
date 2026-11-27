@@ -121,6 +121,33 @@ final class CurriculumTests: XCTestCase {
         XCTAssertEqual(Content.tips.map(\.id).count, Set(Content.tips.map(\.id)).count)
     }
 
+    /// Never ask something before teaching it: each quiz's tip card comes earlier in the same lesson.
+    /// Checkpoints and review lessons may instead rely on a card from an earlier lesson.
+    func testEveryQuizIsTaughtFirst() {
+        var taughtEarlier: Set<String> = []
+        for l in Curriculum.allLessons {
+            var taughtHere: Set<String> = []
+            for item in l.items {
+                if item.kind == .card { taughtHere.insert(item.key) }
+                if item.kind == .quiz, let q = Content.quiz(item.key) {
+                    XCTAssertNotNil(Content.tip(q.tip), "quiz \(q.id) points to missing tip \(q.tip)")
+                    let ok = taughtHere.contains(q.tip)
+                        || ((l.isCheckpoint || Curriculum.reviewLessons.contains(l.id)) && taughtEarlier.contains(q.tip))
+                    XCTAssertTrue(ok, "\(l.id): quiz '\(q.id)' comes before its card '\(q.tip)'")
+                }
+            }
+            taughtEarlier.formUnion(taughtHere)
+        }
+    }
+
+    func testTheoryUnitsAreReadingOnly() {
+        for title in ["Mind Over Matter", "Water Safety", "Ocean Smarts"] {
+            let u = Curriculum.units.first { $0.title == title }!
+            XCTAssertTrue(u.lessons.allSatisfy(\.isTheory), title)
+        }
+        XCTAssertEqual(Curriculum.units.map(\.id), Array(1...Curriculum.units.count))
+    }
+
     func testAtMostOneTablePerLesson() {
         for l in Curriculum.allLessons {
             XCTAssertLessThanOrEqual(l.items.filter { $0.kind == .co2Table || $0.kind == .o2Table || $0.kind == .maxHold }.count, 1, l.id)
@@ -181,5 +208,31 @@ final class TrainingLoadTests: XCTestCase {
     func testYesterdayDoesNotCount() {
         let e = [LoadEvent(date: noon.addingTimeInterval(-30 * 3600), intensity: .hard, isLesson: true)]
         XCTAssertEqual(TrainingLoad.points(e, now: noon), 0)
+    }
+}
+
+final class AudioTests: XCTestCase {
+    func testAmbienceIsAudibleAndNeverClips() {
+        var a = OceanAmbience()
+        var peak: Float = 0, sum: Double = 0
+        let n = 44_100 * 30
+        for _ in 0..<n {
+            let (l, r) = a.next()
+            peak = max(peak, abs(l), abs(r))
+            sum += Double(l * l)
+        }
+        let rms = sqrt(sum / Double(n))
+        print("ambience peak \(peak) rms \(rms)")
+        XCTAssertLessThan(peak, 0.9)
+        XCTAssertGreaterThan(rms, 0.02)
+        XCTAssertLessThan(rms, 0.3)
+    }
+
+    func testSynthRendersAndStaysInRange() {
+        let s = Synth.render([.init(523.25, at: 0, for: 0.3), .init(659.25, at: 0.1, for: 0.3)])
+        XCTAssertEqual(s.count, Int(0.4 * 44_100) + 1)
+        XCTAssertTrue(s.allSatisfy { abs($0) <= 1 })
+        XCTAssertGreaterThan(s.map { abs($0) }.max()!, 0.1)
+        XCTAssertEqual(Array(Synth.wav(s).prefix(4)), Array("RIFF".utf8))
     }
 }

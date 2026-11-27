@@ -51,12 +51,13 @@ struct LessonPlayerView: View {
         }
         .screenBackground()
         .onAppear {
+            Music.shared.suspend()
             if exercises.isEmpty { exercises = lesson.exercises(pb: pb) }
             #if DEBUG
             if DebugArgs.has("-skipIntro") { started = true }
             #endif
         }
-        .onDisappear { ProgressStore.syncTheme(ctx) } // new tier colours apply once you're back on the path
+        .onDisappear { ProgressStore.syncTheme(ctx); Music.shared.resume() } // new tier colours apply once you're back on the path
         .confirmationDialog("Quit this lesson? Progress in it will be lost.", isPresented: $confirmQuit, titleVisibility: .visible) {
             Button("Quit", role: .destructive) { dismiss() }
             Button("Keep going", role: .cancel) {}

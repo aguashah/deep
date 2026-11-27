@@ -76,7 +76,7 @@ struct ChunkyButtonStyle: ButtonStyle {
             .padding(.bottom, Metrics.lip)
             .contentShape(Rectangle())
             .animation(.spring(response: 0.18, dampingFraction: 0.6), value: pressed)
-            .onChange(of: pressed) { _, now in if now { Haptics.tap() } }
+            .onChange(of: pressed) { _, now in if now { Haptics.tap(); SFX.play(.tap) } }
         }
     }
 }

@@ -202,5 +202,7 @@ struct BaselineView: View {
             }
         }
         .screenBackground()
+        .onAppear { Music.shared.suspend() }
+        .onDisappear { Music.shared.resume() }
     }
 }

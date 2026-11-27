@@ -10,6 +10,8 @@ struct MeView: View {
     private var user: UserProfile? { profiles.first(where: \.isActive) ?? profiles.first }
 
     @AppStorage("soundCues") private var soundCues = true
+    @AppStorage("music") private var music = true
+    @AppStorage("sfx") private var sfx = true
     @AppStorage("haptics") private var haptics = true
     @State private var showBaseline = false
     @State private var confirmReset = false
@@ -126,7 +128,14 @@ struct MeView: View {
 
     private var settings: some View {
         VStack(spacing: 0) {
-            Toggle(isOn: $soundCues) { Label("Sound cues", systemImage: "speaker.wave.2.fill") }
+            Toggle(isOn: $music) { Label("Ocean music", systemImage: "music.note") }
+                .padding(14)
+                .onChange(of: music) { Music.shared.update() }
+            Divider().overlay(Color.dpStroke)
+            Toggle(isOn: $sfx) { Label("Sound effects", systemImage: "speaker.wave.2.fill") }
+                .padding(14)
+            Divider().overlay(Color.dpStroke)
+            Toggle(isOn: $soundCues) { Label("Session chimes", systemImage: "bell.fill") }
                 .padding(14)
             Divider().overlay(Color.dpStroke)
             Toggle(isOn: $haptics) { Label("Haptics", systemImage: "iphone.radiowaves.left.and.right") }

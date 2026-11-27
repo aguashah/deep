@@ -86,7 +86,7 @@ struct QuizStep: View {
             if checked { feedback.transition(.move(edge: .bottom)) } else {
                 Button("Check") {
                     withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { checked = true }
-                    if correct { Haptics.success() } else { Haptics.error() }
+                    if correct { Haptics.success(); SFX.play(.correct) } else { Haptics.error(); SFX.play(.wrong) }
                 }
                 .buttonStyle(.chunky)
                 .disabled(picked == nil)
@@ -104,6 +104,7 @@ struct QuizStep: View {
             guard !checked else { return }
             picked = i
             Haptics.tap()
+            SFX.play(.select)
         } label: {
             HStack {
                 Text(text).font(.dp(17, .bold)).foregroundStyle(.white).multilineTextAlignment(.leading)
