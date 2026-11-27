@@ -263,6 +263,7 @@ struct PracticeSessionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var outcome: LessonOutcome?
     @State private var confirmQuit = false
+    @State private var musicToken: UUID?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -285,8 +286,8 @@ struct PracticeSessionView: View {
             }
         }
         .screenBackground()
-        .onAppear { Music.shared.suspend() }
-        .onDisappear { ProgressStore.syncTheme(ctx); Music.shared.resume() }
+        .onAppear { if musicToken == nil { musicToken = Music.shared.enter(.lesson) } }
+        .onDisappear { ProgressStore.syncTheme(ctx); Music.shared.leave(musicToken); musicToken = nil }
         .confirmationDialog("Stop this session?", isPresented: $confirmQuit, titleVisibility: .visible) {
             Button("Stop", role: .destructive) { dismiss() }
             Button("Keep going", role: .cancel) {}

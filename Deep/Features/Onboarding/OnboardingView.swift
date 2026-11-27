@@ -163,6 +163,7 @@ struct BaselineView: View {
     @Environment(\.modelContext) private var ctx
     @State private var held: Double?
     @State private var newPB = false
+    @State private var musicToken: UUID?
 
     private let exercise = Exercise(kind: .maxHold, title: "Baseline hold",
                                     instructions: "One minute of slow breathing, one final breath, then hold. Tap Breathe when you want to stop.",
@@ -202,7 +203,7 @@ struct BaselineView: View {
             }
         }
         .screenBackground()
-        .onAppear { Music.shared.suspend() }
-        .onDisappear { Music.shared.resume() }
+        .onAppear { if musicToken == nil { musicToken = Music.shared.enter(.lesson) } }
+        .onDisappear { Music.shared.leave(musicToken); musicToken = nil }
     }
 }

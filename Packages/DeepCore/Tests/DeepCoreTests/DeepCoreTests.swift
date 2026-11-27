@@ -213,14 +213,18 @@ final class TrainingLoadTests: XCTestCase {
 
 final class AudioTests: XCTestCase {
     func testAmbienceIsAudibleAndNeverClips() {
-        var a = OceanAmbience()
-        var peak: Float = 0, sum: Double = 0
+        var a = LofiMusic()
+        var peak: Float = 0, sum: Double = 0, jump: Float = 0, last: Float = 0
         let n = 44_100 * 30
         for _ in 0..<n {
             let (l, r) = a.next()
             peak = max(peak, abs(l), abs(r))
             sum += Double(l * l)
+            jump = max(jump, abs(l - last)); last = l
         }
+        print("ambience max jump \(jump)")
+        // Clicks and crackle show up as sudden jumps between neighbouring samples.
+        XCTAssertLessThan(jump, 0.08)
         let rms = sqrt(sum / Double(n))
         print("ambience peak \(peak) rms \(rms)")
         XCTAssertLessThan(peak, 0.9)
@@ -234,5 +238,13 @@ final class AudioTests: XCTestCase {
         XCTAssertTrue(s.allSatisfy { abs($0) <= 1 })
         XCTAssertGreaterThan(s.map { abs($0) }.max()!, 0.1)
         XCTAssertEqual(Array(Synth.wav(s).prefix(4)), Array("RIFF".utf8))
+    }
+
+    func testBubblesRingAndDecay() {
+        let b = Bubbles.burst(count: 10, over: 1)
+        XCTAssertTrue(b.allSatisfy { abs($0) <= 0.91 })
+        XCTAssertGreaterThan(b.map { abs($0) }.max()!, 0.1)
+        let one = Bubbles.single()
+        XCTAssertLessThan(abs(one.last!), 0.001, "a bubble dies away")
     }
 }

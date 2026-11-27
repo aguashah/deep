@@ -14,112 +14,255 @@ public struct XorShift: Sendable {
     public mutating func range(_ lo: Double, _ hi: Double) -> Double { lo + (hi - lo) * Double(next() >> 11) / Double(1 << 53) }
 }
 
-/// An original, endlessly varying ocean soundscape, generated sample by sample:
-/// surf (filtered noise rising and falling like waves), a slow drifting pad chord, and the odd soft "bubble" bell.
-/// No recordings, so nothing to license.
-public struct OceanAmbience: Sendable {
+/// Original generative lo-fi music with an underwater feel, made sample by sample:
+/// warm electric-piano chords on a slow jazzy loop (two bars per chord), soft bass, a quiet lazy swung beat,
+/// watery bell plinks drifting through a ping-pong echo, and a slight tape wobble. No crackle or hiss. Nothing recorded, so nothing to license.
+/// It never plays exactly the same twice: rhythms and melody notes vary every bar.
+public struct LofiMusic: Sendable {
     public let sampleRate: Double
-    private var rng = XorShift(seed: 0xDEE9)
+    private var rng = XorShift(seed: 0x10F1)
+    private var n = 0                 // sample counter
     private var t: Double = 0
 
-    // Surf
-    private var brown: (Float, Float) = (0, 0)
-    private var lp: (Float, Float) = (0, 0)
-    private var waveT: Double = 0
-    private var wavePeriod: Double = 10
-    private var waveStrength: Double = 0.8
+    // Timing: 72 BPM, swung 16ths.
+    private let bpm = 64.0
+    private let swing = 0.14
+    private var step = -1
+    private var nextStepAt = 0
 
-    // Pad: five voices that glide between chords.
-    private static let chords: [[Double]] = [
-        [146.83, 220.00, 277.18, 329.63, 440.00], // Dmaj9
-        [123.47, 185.00, 246.94, 293.66, 369.99], // Bm7
-        [98.00, 196.00, 246.94, 293.66, 369.99],  // Gmaj7
-        [110.00, 220.00, 277.18, 329.63, 493.88], // A6/9
-    ]
-    private var chordIndex = 0
-    private var chordT: Double = 0
-    private var freqs: [Double] = OceanAmbience.chords[0]
-    private var phases: [Double] = [0, 0, 0, 0, 0]
-    private var phasesDetuned: [Double] = [0.3, 0.1, 0.7, 0.5, 0.9]
+    // Fmaj9 → Em9 → Dm9 → Cmaj9 (voicings as MIDI notes), bass roots below.
+    private static let chords: [[Int]] = [[53, 57, 60, 64, 67], [52, 55, 59, 62, 66], [50, 53, 57, 60, 64], [52, 55, 59, 62, 64]]
+    private static let roots: [Int] = [41, 40, 38, 36]
+    /// Melody notes that sit well over each chord (C major pentatonic-ish, high register).
+    private static let melody: [[Int]] = [[72, 76, 79, 81], [71, 74, 76, 79], [72, 74, 77, 81], [72, 76, 79, 83]]
 
-    // Bubbles: soft bells on a D major pentatonic.
-    private static let bellNotes: [Double] = [587.33, 659.25, 739.99, 880.00, 987.77, 1174.66]
-    private struct Bell: Sendable { var freq: Double; var phase: Double; var age: Double; var pan: Float }
-    private var bells: [Bell] = []
-    private var nextBell: Double = 4
+    private enum Kind: Sendable { case keys, bell, bass, pad }
+    private struct Voice: Sendable {
+        var kind: Kind
+        var freq: Double
+        var phase: Double = 0
+        var phase2: Double = 0
+        var age: Double = 0
+        var vel: Double
+        var pan: Float
+        var delay: Double = 0   // strum offset, seconds
+    }
+    private var voices: [Voice] = []
 
-    public init(sampleRate: Double = 44_100) { self.sampleRate = sampleRate }
+    // Drums
+    private var kickAge = 9.0, kickVel = 0.0, kickPhase = 0.0
+    private var snareAge = 9.0, snareVel = 0.0
+    private var hatAge = 9.0, hatVel = 0.0
+    private var snLP1: Float = 0, snLP2: Float = 0, hatLP: Float = 0
 
-    /// One stereo sample, roughly -0.7…0.7.
+    // Echo (ping-pong)
+    private var delayL: [Float]
+    private var delayR: [Float]
+    private var dPos = 0
+    private let dLen: Int
+
+    // Warmth
+    private var lpL: Float = 0, lpR: Float = 0
+
+    public init(sampleRate: Double = 44_100) {
+        self.sampleRate = sampleRate
+        dLen = Int(sampleRate * 60 / 64 * 0.75)  // dotted eighth
+        delayL = [Float](repeating: 0, count: dLen)
+        delayR = [Float](repeating: 0, count: dLen)
+    }
+
+    private static func hz(_ midi: Int) -> Double { 440 * pow(2, Double(midi - 69) / 12) }
+    private mutating func chance(_ p: Double) -> Bool { rng.range(0, 1) < p }
+
+    private mutating func trigger() {
+        step += 1
+        let s16 = sampleRate * 60 / bpm / 4
+        let len = step % 2 == 0 ? s16 * (1 + swing) : s16 * (1 - swing)
+        nextStepAt = n + Int(len)
+
+        let bar = step / 16, pos = step % 16, ci = (bar / 2) % 4
+        let firstBarOfChord = bar % 2 == 0
+        let chord = Self.chords[ci]
+        // Beat enters after 4 bars, and rests one bar in every eight.
+        let drums = bar >= 4 && bar % 8 != 7
+
+        // Keys: strum on the one, lighter hits on the offbeats.
+        if pos == 0 && firstBarOfChord {
+            for (i, m) in chord.enumerated() {
+                voices.append(Voice(kind: .keys, freq: Self.hz(m), vel: 0.85 - Double(i) * 0.05, pan: 0.35 + Float(i) * 0.075, delay: Double(i) * 0.018))
+            }
+            for m in chord.prefix(3) { voices.append(Voice(kind: .pad, freq: Self.hz(m + 12), vel: 1, pan: Float(rng.range(0.2, 0.8)))) }
+        } else if pos == 0, chance(0.5) {
+            for (i, m) in chord.prefix(3).enumerated() { voices.append(Voice(kind: .keys, freq: Self.hz(m), vel: 0.4, pan: 0.45, delay: Double(i) * 0.02)) }
+        } else if pos == 6, chance(0.35) {
+            for (i, m) in chord.suffix(3).enumerated() { voices.append(Voice(kind: .keys, freq: Self.hz(m), vel: 0.45, pan: 0.5, delay: Double(i) * 0.012)) }
+        } else if pos == 11, chance(0.15) {
+            voices.append(Voice(kind: .keys, freq: Self.hz(chord.last!), vel: 0.4, pan: 0.6))
+        }
+
+        // Bass.
+        let root = Self.roots[ci]
+        if pos == 0 && firstBarOfChord || pos == 0 && chance(0.5) { voices.append(Voice(kind: .bass, freq: Self.hz(root), vel: 1, pan: 0.5)) }
+        if pos == 7, chance(0.3) { voices.append(Voice(kind: .bass, freq: Self.hz(root), vel: 0.6, pan: 0.5)) }
+        if pos == 10, chance(0.25) { voices.append(Voice(kind: .bass, freq: Self.hz(root + 7), vel: 0.55, pan: 0.5)) }
+
+        // Watery bell plinks.
+        if [2, 9, 14].contains(pos), chance(0.14) {
+            let m = Self.melody[ci][Int(rng.next() % 4)]
+            voices.append(Voice(kind: .bell, freq: Self.hz(m), vel: rng.range(0.6, 1), pan: Float(rng.range(0.15, 0.85))))
+        }
+
+        // Lazy beat.
+        if drums {
+            // Kick keeps its phase on retrigger, so there's no click.
+            if pos == 0 || (pos == 10 && chance(0.3)) { kickAge = 0; kickVel = pos == 10 ? 0.55 : 1 }
+            if pos == 8 && chance(0.6) { kickAge = 0; kickVel = 0.8 }
+            if pos == 4 || pos == 12 { snareAge = 0; snareVel = 0.8 }
+            if pos % 4 == 2 { hatAge = 0; hatVel = 0.6 }
+            else if pos % 4 == 0, chance(0.5) { hatAge = 0; hatVel = 0.4 }
+        }
+
+        // Keep polyphony bounded.
+        if voices.count > 60 { voices.removeFirst(voices.count - 60) }
+    }
+
+    /// One stereo sample, roughly -0.8…0.8.
     public mutating func next() -> (Float, Float) {
+        if n >= nextStepAt { trigger() }
+        n += 1
         let dt = 1 / sampleRate
         t += dt
 
-        // Waves: each one swells in over ~35% of its period, then washes out slowly.
-        waveT += dt
-        if waveT >= wavePeriod {
-            waveT = 0
-            wavePeriod = rng.range(8, 13)
-            waveStrength = rng.range(0.55, 1)
-        }
-        let x = waveT / wavePeriod
-        let swell = x < 0.35 ? (x / 0.35) * (x / 0.35) * (3 - 2 * (x / 0.35)) : exp(-(x - 0.35) * 4.5)
-        let env = Float(0.12 + 0.88 * swell * waveStrength)
-        brown.0 = (brown.0 + 0.02 * rng.bipolar()) * 0.997
-        brown.1 = (brown.1 + 0.02 * rng.bipolar()) * 0.997
-        let a = 0.03 + 0.12 * env
-        lp.0 += a * (brown.0 - lp.0)
-        lp.1 += a * (brown.1 - lp.1)
-        let surfL = lp.0 * env * 1.6
-        let surfR = lp.1 * env * 1.6
+        let wow = 1 + 0.0025 * sin(2 * .pi * 0.33 * t)          // tape wobble
+        let tremolo = 1 + 0.12 * sin(2 * .pi * 4.2 * t)
+        var dryL = 0.0, dryR = 0.0, sendL = 0.0, sendR = 0.0
 
-        // Pad: change chord every 20 s, gliding over a few seconds.
-        chordT += dt
-        if chordT >= 20 {
-            chordT = 0
-            chordIndex = (chordIndex + 1) % Self.chords.count
-        }
-        let target = Self.chords[chordIndex]
-        let glide = 1 - exp(-dt / 2.5)
-        var padL = 0.0, padR = 0.0
-        for i in 0..<5 {
-            freqs[i] += (target[i] - freqs[i]) * glide
-            phases[i] += freqs[i] * dt
-            phasesDetuned[i] += freqs[i] * 1.004 * dt
-            if phases[i] > 1 { phases[i] -= 1 }
-            if phasesDetuned[i] > 1 { phasesDetuned[i] -= 1 }
-            let swellVoice = 0.65 + 0.35 * sin(2 * .pi * (0.05 + 0.013 * Double(i)) * t + Double(i))
-            let amp = 0.022 * swellVoice * (i == 0 ? 1.3 : 1)
-            padL += sin(2 * .pi * phases[i]) * amp
-            padR += sin(2 * .pi * phasesDetuned[i]) * amp
-        }
-        // Fade the pad in over the first 6 s.
-        let padIn = min(1, t / 6)
-
-        // Bells.
-        nextBell -= dt
-        if nextBell <= 0 {
-            nextBell = rng.range(3, 8)
-            if bells.count < 3 {
-                let n = Self.bellNotes[Int(rng.next() % UInt64(Self.bellNotes.count))]
-                bells.append(Bell(freq: n, phase: 0, age: 0, pan: Float(rng.range(0.2, 0.8))))
+        for i in voices.indices {
+            voices[i].age += dt
+            let v = voices[i]
+            let a = v.age - v.delay
+            guard a > 0 else { continue }
+            var s = 0.0, send = 0.0
+            switch v.kind {
+            case .keys:
+                voices[i].phase += v.freq * wow * dt
+                voices[i].phase2 += v.freq * wow * dt
+                let index = 1.1 * exp(-a / 0.22) + 0.22
+                let env = min(1, a / 0.004) * exp(-a / 2.0)
+                s = sin(2 * .pi * voices[i].phase + index * sin(2 * .pi * voices[i].phase2)) * env * tremolo * v.vel * 0.075
+                send = s * 0.3
+            case .bell:
+                voices[i].phase += v.freq * wow * dt
+                let env = min(1, a / 0.002) * exp(-a / 0.9)
+                s = (sin(2 * .pi * voices[i].phase) + 0.3 * sin(2 * .pi * voices[i].phase * 2.76)) / 1.3 * env * v.vel * 0.05
+                send = s * 0.9
+            case .bass:
+                voices[i].phase += v.freq * dt
+                let env = min(1, a / 0.01) * exp(-a / 0.8)
+                s = (sin(2 * .pi * voices[i].phase) + 0.2 * sin(4 * .pi * voices[i].phase)) * env * v.vel * 0.2
+            case .pad:
+                voices[i].phase += v.freq * wow * dt
+                voices[i].phase2 += v.freq * 1.005 * wow * dt
+                let env = min(1, a / 1.6) * exp(-a / 5)
+                s = (sin(2 * .pi * voices[i].phase) + sin(2 * .pi * voices[i].phase2)) * env * 0.012
+                send = s * 0.5
             }
+            let p = Double(v.pan)
+            dryL += s * (1 - p) * 2; dryR += s * p * 2
+            sendL += send * (1 - p); sendR += send * p
         }
-        var bellL: Float = 0, bellR: Float = 0
-        for i in bells.indices {
-            bells[i].age += dt
-            bells[i].phase += bells[i].freq * dt
-            let b = bells[i]
-            let e = min(1, b.age * 200) * exp(-b.age * 1.6)
-            let v = Float((sin(2 * .pi * b.phase) + 0.25 * sin(2 * .pi * b.phase * 2.76)) * e * 0.03)
-            bellL += v * (1 - b.pan)
-            bellR += v * b.pan
-        }
-        bells.removeAll { $0.age > 4 }
+        if n % 1024 == 0 { voices.removeAll { v in
+            switch v.kind {
+            case .keys: v.age > 22
+            case .bell: v.age > 10
+            case .bass: v.age > 9
+            case .pad: v.age > 40
+            }
+        } }
 
-        let l = surfL + Float(padL * padIn) + bellL
-        let r = surfR + Float(padR * padIn) + bellR
-        return (max(-0.95, min(0.95, l)), max(-0.95, min(0.95, r)))
+        // Drums.
+        var drums = 0.0
+        kickAge += dt
+        if kickAge < 0.6 {
+            let f = 46 + 80 * exp(-kickAge / 0.03)
+            kickPhase += f * dt
+            drums += sin(2 * .pi * kickPhase) * exp(-kickAge / 0.2) * kickVel * 0.24
+        }
+        let noise = rng.bipolar()
+        snareAge += dt
+        snLP1 += 0.4 * (noise - snLP1)
+        snLP2 += 0.03 * (snLP1 - snLP2)
+        if snareAge < 0.5 {
+            drums += Double(snLP1 - snLP2) * exp(-snareAge / 0.09) * snareVel * 0.12
+            drums += sin(2 * .pi * 185 * snareAge) * exp(-snareAge / 0.04) * snareVel * 0.04
+        }
+        hatAge += dt
+        hatLP += 0.55 * (noise - hatLP)
+        if hatAge < 0.2 { drums += Double(noise - hatLP) * exp(-hatAge / 0.02) * hatVel * 0.025 }
+        // Sidechain: everything else dips a little under the kick.
+        let duck = 1 - 0.12 * (kickAge < 0.4 ? exp(-kickAge / 0.12) : 0)
+
+        // Ping-pong echo.
+        let outL = delayL[dPos], outR = delayR[dPos]
+        delayL[dPos] = Float(sendL) + outR * 0.42
+        delayR[dPos] = Float(sendR) + outL * 0.42
+        dPos = (dPos + 1) % dLen
+
+        let fadeIn = min(1, t / 4)
+        var l = Float(((dryL + Double(outL) * 0.8) * duck + drums) * fadeIn)
+        var r = Float(((dryR + Double(outR) * 0.8) * duck + drums) * fadeIn)
+        // Warm low-pass, then a gentle soft clip.
+        lpL += 0.22 * (l - lpL); lpR += 0.22 * (r - lpR)
+        l = tanh(lpL * 1.3) * 0.85
+        r = tanh(lpR * 1.3) * 0.85
+        return (l, r)
+    }
+}
+
+/// Realistic bubble sounds. Each bubble rings at its natural (Minnaert) frequency, which depends on its size,
+/// and the pitch sweeps up quickly as it rises to the surface, dying away within a few dozen milliseconds.
+/// Model after van den Doel, "Physically based models for liquid sounds" (2005).
+public enum Bubbles {
+    /// One bubble of radius `mm` millimetres starting at `start` seconds.
+    public static func add(to out: inout [Float], at start: Double, radiusMM mm: Double, volume: Double, rise: Double = 0.1,
+                           sampleRate: Double = 44_100) {
+        let r = mm / 1000
+        let f0 = 3.0 / r                                  // ~3 kHz for a 1 mm bubble
+        let d = 0.13 * f0 + 0.0072 * pow(f0, 1.5)          // damping, 1/s
+        let sigma = rise * d                               // pitch rise rate
+        let length = min(0.25, 6 / d)
+        let s0 = Int(start * sampleRate)
+        var phase = 0.0
+        for i in 0..<Int(length * sampleRate) where s0 + i < out.count {
+            let tt = Double(i) / sampleRate
+            phase += f0 * (1 + sigma * tt) / sampleRate
+            // Slightly softer attack than a pure impulse, so small bubbles don't tick.
+            let env = min(1, tt * 1500) * exp(-d * tt)
+            out[s0 + i] += Float(sin(2 * .pi * phase) * env * volume)
+        }
+    }
+
+    /// A burst of bubbles, mostly small and bright with a few bigger, deeper "bloops".
+    public static func burst(count: Int, over seconds: Double, seed: UInt64 = 7, volume: Double = 0.4,
+                             sampleRate: Double = 44_100) -> [Float] {
+        var rng = XorShift(seed: seed)
+        var out = [Float](repeating: 0, count: Int((seconds + 0.3) * sampleRate))
+        for i in 0..<count {
+            let start = seconds * pow(Double(i) / Double(max(1, count - 1)), 1.2) + rng.range(-0.02, 0.02)
+            let big = rng.range(0, 1) < 0.35
+            let mm = big ? rng.range(4.5, 9) : rng.range(2, 4.5)
+            add(to: &out, at: max(0, start), radiusMM: mm, volume: volume * (big ? 1 : rng.range(0.4, 0.8)),
+                rise: big ? 0.18 : 0.1, sampleRate: sampleRate)
+        }
+        let peak = out.map { abs($0) }.max() ?? 1
+        return peak > 0.9 ? out.map { $0 * 0.9 / peak } : out
+    }
+
+    /// A single round "bloop".
+    public static func single(radiusMM mm: Double = 5, volume: Double = 0.5, sampleRate: Double = 44_100) -> [Float] {
+        var out = [Float](repeating: 0, count: Int(0.3 * sampleRate))
+        add(to: &out, at: 0, radiusMM: mm, volume: volume, rise: 0.18, sampleRate: sampleRate)
+        return out
     }
 }
 

@@ -23,13 +23,14 @@ private enum AudioSession {
 @MainActor
 private final class SoundBank<Key: Hashable> {
     private var players: [Key: AVAudioPlayer] = [:]
-    private let make: (Key) -> [Synth.Note]
-    init(_ make: @escaping (Key) -> [Synth.Note]) { self.make = make }
+    private let make: (Key) -> [Float]
+    init(samples make: @escaping (Key) -> [Float]) { self.make = make }
+    convenience init(_ notes: @escaping (Key) -> [Synth.Note]) { self.init(samples: { Synth.render(notes($0)) }) }
 
     func play(_ k: Key, volume: Float = 1) {
         AudioSession.prepare()
         if players[k] == nil {
-            players[k] = try? AVAudioPlayer(data: Synth.wav(Synth.render(make(k))))
+            players[k] = try? AVAudioPlayer(data: Synth.wav(make(k)))
             players[k]?.prepareToPlay()
         }
         guard let p = players[k] else { return }
@@ -72,16 +73,20 @@ enum SFX {
 
     static var enabled: Bool { UserDefaults.standard.object(forKey: "sfx") as? Bool ?? true }
 
-    private static let bank = SoundBank<Sound> { s in
+    private static let bank = SoundBank<Sound>(samples: { s in
         switch s {
+        case .bubbles: return Bubbles.burst(count: 14, over: 1.1)
+        case .bubble: return Bubbles.single(radiusMM: 5.5)
+        default: return Synth.render(notes(s))
+        }
+    })
+
+    private static func notes(_ s: Sound) -> [Synth.Note] {
+        switch s {
+        case .bubbles, .bubble: []
         case .tap: [.init(480, at: 0, for: 0.07, volume: 0.22, wave: .sine, glideTo: 760)]
         case .select: [.init(700, at: 0, for: 0.06, volume: 0.18, wave: .sine, glideTo: 900)]
         case .tab: [.init(1200, at: 0, for: 0.04, volume: 0.1, wave: .sine)]
-        case .bubble: [.init(420, at: 0, for: 0.16, volume: 0.35, wave: .bubble, glideTo: 1100)]
-        case .bubbles:
-            // A little cluster of bloops for the launch screen.
-            [(0.00, 380.0), (0.14, 520), (0.22, 300), (0.38, 640), (0.47, 450), (0.66, 760), (0.80, 560), (1.02, 880)]
-                .map { .init($0.1, at: $0.0, for: 0.18, volume: 0.3, wave: .bubble, glideTo: $0.1 * 2.4) }
         case .correct:
             [.init(1046.5, at: 0, for: 0.35, volume: 0.32), .init(1567.98, at: 0.09, for: 0.5, volume: 0.32)]
         case .wrong:
@@ -108,23 +113,39 @@ enum SFX {
 
 // MARK: - Background music
 
-/// Calm ocean soundscape on the home screens. Generated live (see `OceanAmbience`), so it never repeats and needs no licence.
+/// Soothing lo-fi music. Generated live (see `LofiMusic`), so it never repeats exactly and needs no licence.
 /// If you add a licensed track (an .mp3 or .m4a) to the app bundle, it loops that instead.
-/// It pauses during lessons and sessions, and comes back when you return.
+///
+/// It never just stops: it steps down as you go deeper.
+/// Home screens: full. Lessons: quieter. Breathing sessions: quieter still and muffled, as if you'd gone underwater.
 @MainActor
 final class Music {
     static let shared = Music()
 
     static var enabled: Bool { UserDefaults.standard.object(forKey: "music") as? Bool ?? true }
 
+    /// Lower = deeper = quieter and more muffled.
+    enum Level: Int, Comparable {
+        case session, lesson, home
+        static func < (a: Level, b: Level) -> Bool { a.rawValue < b.rawValue }
+        var volume: Float { [0.22, 0.42, 0.7][rawValue] }
+        /// Low-pass cutoff in Hz. Home is wide open.
+        var cutoff: Float { [700, 3500, 18_000][rawValue] }
+    }
+
     private let engine = AVAudioEngine()
+    private let filter = AVAudioUnitEQ(numberOfBands: 1)
     private var source: AVAudioSourceNode?
     private var track: AVAudioPlayer?
-    private var holds = 0
+    /// Screens currently on top, each asking for a level. The deepest one wins.
+    private var requests: [UUID: Level] = [:]
     private var fade: Timer?
-    private let targetVolume: Float = 0.55
 
     private init() {
+        let band = filter.bands[0]
+        band.filterType = .lowPass
+        band.frequency = Level.home.cutoff
+        band.bypass = false
         // Route changes (headphones, Bluetooth) and interruptions stop the engine. Start it again if we should be playing.
         NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.restartIfNeeded() }
@@ -134,10 +155,10 @@ final class Music {
         }
     }
 
-    private var shouldPlay: Bool { Self.enabled && holds == 0 }
+    private var level: Level { requests.values.min() ?? .home }
 
     private func restartIfNeeded() {
-        guard shouldPlay, source != nil, !engine.isRunning else { return }
+        guard Self.enabled, source != nil, !engine.isRunning else { return }
         start()
     }
 
@@ -153,12 +174,24 @@ final class Music {
     /// Debug: is sound actually coming out?
     var isPlaying: Bool { track?.isPlaying ?? engine.isRunning }
 
-    /// A full-screen lesson or session is on screen: fade the music out.
-    func suspend() { holds += 1; update() }
-    func resume() { holds = max(0, holds - 1); update() }
+    /// A screen wants the music at `level` while it's showing. Call `leave` with the token when it goes.
+    @discardableResult
+    func enter(_ level: Level) -> UUID {
+        let id = UUID()
+        requests[id] = level
+        update()
+        return id
+    }
+
+    func leave(_ id: UUID?) {
+        guard let id else { return }
+        requests[id] = nil
+        update()
+    }
+
     /// App came back to the foreground, or a setting changed.
     func update() {
-        shouldPlay ? fadeIn() : fadeOut()
+        Self.enabled ? fadeIn() : fadeOut()
     }
 
     private func setUp() {
@@ -175,7 +208,9 @@ final class Music {
         let format = AVAudioFormat(standardFormatWithSampleRate: gen.sampleRate, channels: 2)!
         let node = Self.makeSourceNode(gen, format: format)
         engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: format)
+        engine.attach(filter)
+        engine.connect(node, to: filter, format: format)
+        engine.connect(filter, to: engine.mainMixerNode, format: format)
         engine.mainMixerNode.outputVolume = 0
         source = node
     }
@@ -203,30 +238,37 @@ final class Music {
     private func fadeIn() {
         setUp()
         if let track { if !track.isPlaying { track.play() } } else if !engine.isRunning { start() }
-        ramp(to: targetVolume, then: nil)
+        let l = level
+        ramp(volume: l.volume, cutoff: l.cutoff, seconds: 1.5, then: nil)
         #if DEBUG
-        print("Deep audio: music fade in, playing=\(isPlaying)")
+        print("Deep audio: level \(l), playing=\(isPlaying)")
         #endif
     }
 
     private func fadeOut() {
         guard source != nil || track != nil else { return }
-        ramp(to: 0) { [weak self] in
+        ramp(volume: 0, cutoff: filter.bands[0].frequency, seconds: 1.2) { [weak self] in
             guard let self else { return }
             if let t = self.track { t.pause() } else { self.engine.pause() }
         }
     }
 
-    private func ramp(to target: Float, then done: (() -> Void)?) {
+    /// Glides volume and the low-pass together, so moving between screens feels like sinking or surfacing.
+    private func ramp(volume target: Float, cutoff: Float, seconds: Double, then done: (() -> Void)?) {
         fade?.invalidate()
-        let start = volume
-        let steps = 30
+        let startVolume = volume
+        let startCutoff = filter.bands[0].frequency
+        let steps = 40
         var n = 0
-        fade = Timer.scheduledTimer(withTimeInterval: 1.2 / Double(steps), repeats: true) { [weak self] t in
+        fade = Timer.scheduledTimer(withTimeInterval: seconds / Double(steps), repeats: true) { [weak self] t in
             MainActor.assumeIsolated {
                 guard let self else { t.invalidate(); return }
                 n += 1
-                self.volume = start + (target - start) * Float(n) / Float(steps)
+                let k = Float(n) / Float(steps)
+                let eased = k * k * (3 - 2 * k)
+                self.volume = startVolume + (target - startVolume) * eased
+                // Cutoff moves on a log scale so the sweep sounds even.
+                self.filter.bands[0].frequency = startCutoff * pow(cutoff / startCutoff, eased)
                 if n >= steps { t.invalidate(); done?() }
             }
         }
@@ -235,7 +277,7 @@ final class Music {
 
 /// Holds the generator for the audio thread. Only the render callback touches it after setup.
 private final class AmbienceBox: @unchecked Sendable {
-    private var gen = OceanAmbience()
+    private var gen = LofiMusic()
     var sampleRate: Double { gen.sampleRate }
     func next() -> (Float, Float) { gen.next() }
 }

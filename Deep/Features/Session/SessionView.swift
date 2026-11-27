@@ -9,6 +9,7 @@ struct SessionView: View {
 
     @State private var runner: SessionRunner
     @State private var reported = false
+    @State private var musicToken: UUID?
 
     init(exercise: Exercise, pb: Double, onDone: @escaping (SessionResult) -> Void) {
         self.exercise = exercise
@@ -34,7 +35,13 @@ struct SessionView: View {
         }
         .padding(.horizontal, Metrics.gutter)
         .padding(.bottom, 10)
-        .onDisappear { runner.stop() }
+        .onDisappear { runner.stop(); Music.shared.leave(musicToken); musicToken = nil }
+        .onChange(of: runner.started) { _, started in
+            if started && musicToken == nil { musicToken = Music.shared.enter(.session) }
+        }
+        .onChange(of: runner.finished) { _, done in
+            if done { Music.shared.leave(musicToken); musicToken = nil }
+        }
         #if DEBUG
         .onAppear { if DebugArgs.has("-autoStart") { runner.start() } }
         #endif

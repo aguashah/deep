@@ -8,7 +8,8 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v14)],
     products: [.library(name: "DeepCore", targets: ["DeepCore"])],
     targets: [
-        .target(name: "DeepCore", swiftSettings: [.swiftLanguageMode(.v5)]),
+        // Always optimised, even in Debug: the music is synthesised in real time on the audio thread.
+        .target(name: "DeepCore", swiftSettings: [.swiftLanguageMode(.v5), .unsafeFlags(["-O"])]),
         .testTarget(name: "DeepCoreTests", dependencies: ["DeepCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )
