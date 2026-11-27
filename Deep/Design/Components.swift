@@ -195,3 +195,29 @@ extension View {
         background(Color.dpBackground.ignoresSafeArea())
     }
 }
+
+// MARK: - Entry animation
+
+/// Fades and floats content up into place when it appears. Stagger with `delay`.
+/// With Reduce Motion on it only fades.
+struct Rise: ViewModifier {
+    let delay: Double
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 18)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.97)
+            .onAppear {
+                withAnimation(.spring(response: 0.55, dampingFraction: 0.82).delay(delay)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func rise(_ delay: Double = 0) -> some View { modifier(Rise(delay: delay)) }
+    /// Stagger helper: the i-th item in a list, capped so long lists don't wait forever.
+    func rise(index i: Int, step: Double = 0.05, base: Double = 0) -> some View { rise(base + min(Double(i), 8) * step) }
+}

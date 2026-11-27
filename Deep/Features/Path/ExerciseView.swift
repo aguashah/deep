@@ -41,12 +41,13 @@ struct TipCardStep: View {
                         }
                     }
                     .padding(.top, 10)
-                    Text(tip.summary).font(.dp(18, .bold)).foregroundStyle(Color.dpBlueLight)
-                    ForEach(Array(tip.body.enumerated()), id: \.offset) { _, para in
+                    Text(tip.summary).font(.dp(18, .bold)).foregroundStyle(Color.dpBlueLight).rise(0.08)
+                    ForEach(Array(tip.body.enumerated()), id: \.offset) { i, para in
                         Card {
                             Text(para).font(.dp(16, .semibold)).foregroundStyle(.white.opacity(0.92))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        .rise(index: i, step: 0.12, base: 0.18)
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)
@@ -78,7 +79,7 @@ struct QuizStep: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 8)
                     ForEach(Array(question.options.enumerated()), id: \.offset) { i, option in
-                        optionButton(i, option)
+                        optionButton(i, option).rise(index: i, step: 0.08, base: 0.15)
                     }
                 }
                 .padding(.horizontal, Metrics.gutter)

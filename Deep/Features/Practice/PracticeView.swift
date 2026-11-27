@@ -21,7 +21,7 @@ struct PracticeView: View {
                     Text("Free practice").font(.dp(32, .heavy)).foregroundStyle(.white)
                     Text("Train anything, any time. Tables and holds are built from your best: \(Format.mmss(user?.trainingPB ?? UserProfile.defaultPB))\(user?.hasPB == true ? "" : " (estimate)").")
                         .font(.dp(15, .semibold)).foregroundStyle(Color.dpTextDim)
-                    if let u = user { LoadCard(events: u.loadEvents, compact: true) }
+                    if let u = user { LoadCard(events: u.loadEvents, compact: true).rise(0.05) }
                     SectionTitle(text: "Breath holds").padding(.top, 4)
                     grid(holds)
                     SectionTitle(text: "Breathing").padding(.top, 4)
@@ -66,8 +66,9 @@ struct PracticeView: View {
 
     private func grid(_ kinds: [ExerciseKind]) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            ForEach(kinds, id: \.self) { k in
-                Button { configuring = k; Haptics.tap() } label: { tile(k) }.buttonStyle(.plain)
+            ForEach(Array(kinds.enumerated()), id: \.element) { i, k in
+                Button { configuring = k; Haptics.tap(); SFX.play(.tap) } label: { tile(k) }.buttonStyle(.plain)
+                    .rise(index: i, base: 0.05)
             }
         }
     }

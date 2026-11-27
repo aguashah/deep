@@ -16,7 +16,7 @@ struct RootView: View {
         return Group {
             if let p = active, !p.name.isEmpty {
                 if p.hasOnboarded && p.acceptedSafety {
-                    MainTabs().id(p.persistentModelID).transition(.opacity)
+                    MainTabs().id(p.persistentModelID).transition(.opacity.combined(with: .scale(scale: 1.04)))
                 } else {
                     OnboardingView().id(p.persistentModelID).transition(.opacity)
                 }
@@ -26,7 +26,7 @@ struct RootView: View {
         }
         .id(tier)
         .tint(.dpBlue)
-        .animation(.easeInOut(duration: 0.35), value: stateKey)
+        .animation(.easeInOut(duration: 0.5), value: stateKey)
         .screenBackground()
         .task {
             _ = ProgressStore.profile(ctx)

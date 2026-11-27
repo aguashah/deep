@@ -23,6 +23,7 @@ struct SessionView: View {
             Spacer(minLength: 0)
             phaseText
             orb
+            readout
             rounds
             Spacer(minLength: 0)
             controls
@@ -61,13 +62,14 @@ struct SessionView: View {
                 Text(exercise.instructions).font(.dp(15, .semibold)).foregroundStyle(Color.dpTextDim)
             } else if let p = runner.phase {
                 Text(p.label).font(.dp(34, .heavy)).foregroundStyle(.white)
-                    .contentTransition(.opacity)
+                    .id("label-\(runner.index)")
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)), removal: .opacity))
                 Text(upcomingHint ?? p.hint).font(.dp(15, .semibold)).foregroundStyle(Color.dpTextDim)
             }
         }
         .multilineTextAlignment(.center)
         .frame(minHeight: 96, alignment: .top)
-        .animation(.easeInOut(duration: 0.2), value: runner.index)
+        .animation(.easeInOut(duration: 0.4), value: runner.index)
     }
 
     /// "Hold in 3…" in the last seconds of a rest.
@@ -78,43 +80,48 @@ struct SessionView: View {
     }
 
     private var orb: some View {
-        let p = runner.phase
-        return ZStack {
-            BreathOrb(kind: runner.started && !runner.finished ? p?.kind : nil,
-                      progress: runner.started && !runner.finished ? runner.progress : (runner.finished ? 1 : 0))
-            VStack(spacing: 2) {
-                Text(bigNumber).font(.system(size: 60, weight: .heavy, design: .rounded)).monospacedDigit()
-                    .foregroundStyle(.white).contentTransition(.numericText())
-                    .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
-                if let sub = subNumber {
-                    Text(sub).font(.dp(14, .heavy)).foregroundStyle(.white.opacity(0.8))
+        BreathOrb(kind: runner.started && !runner.finished ? runner.phase?.kind : nil,
+                  progress: runner.started && !runner.finished ? runner.progress : 0)
+            .frame(height: 300)
+            .rise(0.1)
+    }
+
+    /// One quiet line under the orb: only what you need right now.
+    @ViewBuilder private var readout: some View {
+        Group {
+            if !runner.started {
+                Text("About \(Format.long(exercise.estimatedDuration.rounded()))").font(.dp(15, .bold)).foregroundStyle(Color.dpTextDim)
+            } else if runner.finished {
+                if exercise.kind.isBreathHold {
+                    Text("Longest hold \(Format.mmss(runner.result.longestHold))").font(.dp(17, .heavy)).foregroundStyle(Color.dpBlueLight)
+                }
+            } else if let p = runner.phase {
+                switch p.kind {
+                case .hold where p.isOpenEnded:
+                    VStack(spacing: 2) {
+                        Text(Format.mmss(runner.elapsed)).font(.system(size: 34, weight: .heavy, design: .rounded))
+                            .monospacedDigit().foregroundStyle(.white).contentTransition(.numericText())
+                        if let t = p.target {
+                            Text(runner.elapsed >= t ? "Goal reached" : "Goal \(Format.mmss(t))")
+                                .font(.dp(13, .bold)).foregroundStyle(Color.dpTextDim)
+                        }
+                    }
+                case .hold:
+                    Text(Format.mmss(runner.remaining.rounded(.up))).font(.system(size: 30, weight: .heavy, design: .rounded))
+                        .monospacedDigit().foregroundStyle(.white).contentTransition(.numericText())
+                case .breathe:
+                    Text(runner.nextPhase?.kind == .hold ? "Hold in \(Format.mmss(runner.remaining.rounded(.up)))" : Format.mmss(runner.remaining.rounded(.up)))
+                        .font(.dp(17, .heavy)).monospacedDigit().foregroundStyle(Color.dpTextDim).contentTransition(.numericText())
+                default:
+                    if let c = p.cycle, runner.session.cycleCount > 1, !exercise.kind.isBreathHold {
+                        Text("\(c) of \(runner.session.cycleCount)").font(.dp(14, .bold)).foregroundStyle(Color.dpTextFaint)
+                            .contentTransition(.numericText())
+                    }
                 }
             }
         }
-    }
-
-    private var bigNumber: String {
-        guard runner.started, !runner.finished, let p = runner.phase else {
-            if runner.finished, exercise.kind.isBreathHold { return Format.mmss(runner.result.longestHold) }
-            return Format.mmss(exercise.estimatedDuration)
-        }
-        if p.isOpenEnded { return Format.mmss(runner.elapsed) }
-        let left = runner.remaining
-        return left >= 60 ? Format.mmss(left.rounded(.up)) : "\(Int(left.rounded(.up)))"
-    }
-
-    private var subNumber: String? {
-        guard runner.started, !runner.finished, let p = runner.phase else {
-            if runner.finished, exercise.kind.isBreathHold { return "longest hold" }
-            return runner.finished ? nil : "about"
-        }
-        if p.isOpenEnded, let t = p.target {
-            return runner.elapsed >= t ? "goal reached!" : "goal \(Format.mmss(t))"
-        }
-        if let c = p.cycle, runner.session.cycleCount > 1, p.round == nil, !exercise.kind.isBreathHold {
-            return "breath \(c) of \(runner.session.cycleCount)"
-        }
-        return nil
+        .frame(height: 56)
+        .animation(.snappy, value: runner.elapsed.rounded(.down))
     }
 
     @ViewBuilder private var rounds: some View {

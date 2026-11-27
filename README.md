@@ -14,9 +14,10 @@ A native iPhone app that trains your breath hold with short, game-like lessons: 
 |:-:|:--|:--|
 | 🛤️ | **Lesson path** | 12 units, 72 lessons, Duolingo style: Surface · Safety First · Calm Mind · **Mind Over Matter** · Static Basics · CO₂ Tolerance · O₂ Tolerance · **Water Safety** · Dive Reflex · Train Like a Pro · **Ocean Smarts** · The Deep. The three bold units are reading and quizzes only. Every lesson goes read → quiz → exercise, and a test makes sure no quiz ever comes before the card that teaches it. |
 | 🫁 | **Exercises** | Belly breathing, box breathing, long exhale, 4-7-8, coherent breathing, recovery breaths, static holds, CO₂ tables, O₂ tables, PB attempts. Tables and holds scale to your personal best. |
-| 🫧 | **Session screen** | A breathing orb in one colour, with lighter ripples of the same colour, that swells and shrinks with each breath. Haptics and soft chimes so you can train with your eyes closed, 3-2-1 countdown before holds, screen stays awake. |
+| 🫧 | **Session screen** | Soft, slowly morphing blobs in one colour (three layers, the outer ones trailing behind the core) that swell and shrink with each breath, with tiny bubbles drifting past while you hold. Nothing written on the orb, just one quiet line beneath it. Haptics and soft chimes so you can train with your eyes closed, 3-2-1 countdown before holds, screen stays awake. |
 | 🧘 | **Free practice** | Any exercise any time, with your own settings (box side length, table rounds and hold %, hold goal…). |
 | 💡 | **Tips** | 57 short guides across safety, basics, technique, mind, science, training, water safety and the ocean. |
+| 🫧 | **Launch** | Bubbles rise out of the dark with soft bubble sounds, a blob forms the logo, then it sinks away into the app. |
 | 🎵 | **Sound** | A calm ocean soundtrack on the home screens (surf, a drifting pad, soft bubble bells), generated live so it never loops and needs no licence. It fades out during lessons. Game-style sound effects for buttons, right and wrong answers, finished lessons, records and rank-ups. Music, effects, session chimes and haptics each have a toggle. |
 | ⚠️ | **Overtraining warnings** | A daily load meter. Warns before a second table, a second max attempt within 20 h, a heavy-load day or a 9th lesson, and nudges a break after 4 lessons in 45 min. Never blocks: you choose. |
 | 🏆 | **Ranks** | 12 tiers with 3 divisions each: Land Lubber → Paddler → Surfer → Snorkeler → Diver → Freediver, then the animals: Sea Otter → Dolphin → Emperor Penguin → Weddell Seal → Sperm Whale → Beaked Whale. Each recolours the app, deeper and more bioluminescent as you sink. |
@@ -50,6 +51,6 @@ open Deep.xcodeproj
 
 ## Status
 
-**v0.2, running on my iPhone.** v0.2: single-colour breathing orb, ocean music and sound effects, 3 reading units (mind, water safety, ocean smarts), quizzes always come after their card. 0 warnings, 28 tests pass.
+**v0.3, running on my iPhone.** v0.3: calm blob breathing visual, bubble launch screen with bubble sounds, smooth entry animations throughout, music now plays with the silent switch on. v0.2: single-colour breathing orb, ocean music and sound effects, 3 reading units (mind, water safety, ocean smarts), quizzes always come after their card. 0 warnings, 28 tests pass.
 
 **Own music:** drop a licensed `.mp3` or `.m4a` into `Deep/Resources/`, run `xcodegen generate` and rebuild, and it loops instead of the generated soundtrack. NCS tracks are only free for videos and streams; putting them in an app needs a licence from [ncs.io/licensing](https://ncs.io/licensing).

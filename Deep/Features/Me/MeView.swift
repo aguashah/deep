@@ -26,11 +26,11 @@ struct MeView: View {
                         Text(u.name).font(.dp(28, .heavy)).foregroundStyle(.white)
                         Spacer()
                     }
-                    RankCard(rank: u.rank)
-                    pbCard(u)
-                    stats(u)
+                    RankCard(rank: u.rank).rise(0.03)
+                    pbCard(u).rise(0.09)
+                    stats(u).rise(0.15)
                     SectionTitle(text: "Today").padding(.top, 6)
-                    LoadCard(events: u.loadEvents)
+                    LoadCard(events: u.loadEvents).rise(0.2)
                     SectionTitle(text: "Settings").padding(.top, 6)
                     settings
                 }

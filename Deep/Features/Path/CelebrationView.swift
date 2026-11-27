@@ -30,11 +30,12 @@ struct CelebrationView: View {
                         Text(subline).font(.dp(16, .semibold)).foregroundStyle(Color.dpTextDim).multilineTextAlignment(.center)
                     }
                     .padding(.horizontal, Metrics.gutter)
+                    .rise(0.15)
 
                     HStack(spacing: 12) {
-                        tile("Score", "\(shownScore)", .dpBlue, "target")
-                        tile("XP", "+\(outcome.xpGained)", .dpGold, "star.fill")
-                        tile("Streak", "\(outcome.streakAfter)", .dpOrange, "flame.fill")
+                        tile("Score", "\(shownScore)", .dpBlue, "target").rise(0.3)
+                        tile("XP", "+\(outcome.xpGained)", .dpGold, "star.fill").rise(0.4)
+                        tile("Streak", "\(outcome.streakAfter)", .dpOrange, "flame.fill").rise(0.5)
                     }
                     .padding(.horizontal, Metrics.gutter)
 

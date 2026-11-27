@@ -22,8 +22,8 @@ struct PathView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 22) {
-                    if let u = user, !u.hasPB { baselineBanner }
-                    if let u = user { LoadCard(events: u.loadEvents, compact: true) }
+                    if let u = user, !u.hasPB { baselineBanner.rise(0.05) }
+                    if let u = user { LoadCard(events: u.loadEvents, compact: true).rise(0.1) }
                     ForEach(Curriculum.units) { unit in unitSection(unit) }
                     Text("More of the deep coming soon").font(.dp(14, .bold)).foregroundStyle(Color.dpTextFaint)
                         .padding(.vertical, 30)
@@ -116,12 +116,14 @@ struct PathView: View {
                 }
             )
             .padding(.bottom, 5)
+            .rise(0.05)
 
             ForEach(Array(unit.lessons.enumerated()), id: \.element.id) { i, lesson in
                 LessonNode(lesson: lesson,
                            state: state(of: lesson),
                            best: records.first { $0.lessonID == lesson.id }?.bestScore) { open(lesson) }
                     .offset(x: zigzag(i))
+                    .rise(index: i, step: 0.06, base: 0.1)
                     .id(lesson.id)
             }
         }

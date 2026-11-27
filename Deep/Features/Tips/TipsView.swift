@@ -18,8 +18,9 @@ struct TipsView: View {
                     }
                     .font(.dp(13, .heavy)).foregroundStyle(c == .safety ? Color.dpOrange : Color.dpTextDim)
                     .padding(.top, 10)
-                    ForEach(Content.tips(in: c)) { tip in
-                        Button { open = tip; Haptics.tap() } label: { row(tip) }.buttonStyle(.plain)
+                    ForEach(Array(Content.tips(in: c).enumerated()), id: \.element.id) { i, tip in
+                        Button { open = tip; Haptics.tap(); SFX.play(.tap) } label: { row(tip) }.buttonStyle(.plain)
+                            .rise(index: i, step: 0.04)
                     }
                 }
             }

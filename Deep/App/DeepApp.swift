@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct DeepApp: App {
     let container: ModelContainer
+    @State private var showSplash = !ProcessInfo.processInfo.arguments.contains("-noSplash")
 
     init() {
         let schema = Schema(ModelSchema.all)
@@ -31,9 +32,16 @@ struct DeepApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .preferredColorScheme(.dark)
-                .tint(.dpBlue)
+            ZStack {
+                RootView()
+                if showSplash {
+                    SplashView { showSplash = false }
+                        .transition(.identity)
+                        .zIndex(1)
+                }
+            }
+            .preferredColorScheme(.dark)
+            .tint(.dpBlue)
         }
         .modelContainer(container)
     }

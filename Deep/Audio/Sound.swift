@@ -2,15 +2,20 @@ import AVFoundation
 import DeepCore
 import Foundation
 
-/// One shared audio session: `.ambient` mixes with the user's own music and respects the silent switch.
+/// One shared audio session. `.playback` so the music and sounds play even with the silent switch on
+/// (each has its own toggle on the Me tab); `.mixWithOthers` so your own music keeps playing underneath.
 @MainActor
 private enum AudioSession {
     static var ready = false
     static func prepare() {
         guard !ready else { return }
-        ready = true
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+            ready = true
+        } catch {
+            print("Deep audio: session error \(error)")
+        }
     }
 }
 
@@ -63,7 +68,7 @@ enum Cues {
 /// Game-style sounds for buttons, answers and celebrations.
 @MainActor
 enum SFX {
-    enum Sound: Hashable { case tap, select, correct, wrong, complete, fail, rankUp, record, tab }
+    enum Sound: Hashable { case tap, select, correct, wrong, complete, fail, rankUp, record, tab, bubbles, bubble }
 
     static var enabled: Bool { UserDefaults.standard.object(forKey: "sfx") as? Bool ?? true }
 
@@ -72,6 +77,11 @@ enum SFX {
         case .tap: [.init(480, at: 0, for: 0.07, volume: 0.22, wave: .sine, glideTo: 760)]
         case .select: [.init(700, at: 0, for: 0.06, volume: 0.18, wave: .sine, glideTo: 900)]
         case .tab: [.init(1200, at: 0, for: 0.04, volume: 0.1, wave: .sine)]
+        case .bubble: [.init(420, at: 0, for: 0.16, volume: 0.35, wave: .bubble, glideTo: 1100)]
+        case .bubbles:
+            // A little cluster of bloops for the launch screen.
+            [(0.00, 380.0), (0.14, 520), (0.22, 300), (0.38, 640), (0.47, 450), (0.66, 760), (0.80, 560), (1.02, 880)]
+                .map { .init($0.1, at: $0.0, for: 0.18, volume: 0.3, wave: .bubble, glideTo: $0.1 * 2.4) }
         case .correct:
             [.init(1046.5, at: 0, for: 0.35, volume: 0.32), .init(1567.98, at: 0.09, for: 0.5, volume: 0.32)]
         case .wrong:
@@ -114,14 +124,40 @@ final class Music {
     private var fade: Timer?
     private let targetVolume: Float = 0.55
 
-    private init() {}
+    private init() {
+        // Route changes (headphones, Bluetooth) and interruptions stop the engine. Start it again if we should be playing.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartIfNeeded() }
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartIfNeeded() }
+        }
+    }
+
+    private var shouldPlay: Bool { Self.enabled && holds == 0 }
+
+    private func restartIfNeeded() {
+        guard shouldPlay, source != nil, !engine.isRunning else { return }
+        start()
+    }
+
+    private func start() {
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            try engine.start()
+        } catch {
+            print("Deep audio: engine start failed \(error)")
+        }
+    }
+
+    /// Debug: is sound actually coming out?
+    var isPlaying: Bool { track?.isPlaying ?? engine.isRunning }
 
     /// A full-screen lesson or session is on screen: fade the music out.
     func suspend() { holds += 1; update() }
     func resume() { holds = max(0, holds - 1); update() }
     /// App came back to the foreground, or a setting changed.
     func update() {
-        let shouldPlay = Self.enabled && holds == 0
         shouldPlay ? fadeIn() : fadeOut()
     }
 
@@ -166,8 +202,11 @@ final class Music {
 
     private func fadeIn() {
         setUp()
-        if let track { if !track.isPlaying { track.play() } } else if !engine.isRunning { try? engine.start() }
+        if let track { if !track.isPlaying { track.play() } } else if !engine.isRunning { start() }
         ramp(to: targetVolume, then: nil)
+        #if DEBUG
+        print("Deep audio: music fade in, playing=\(isPlaying)")
+        #endif
     }
 
     private func fadeOut() {

@@ -125,7 +125,7 @@ public struct OceanAmbience: Sendable {
 
 /// Short synthesized sounds (button pops, chimes, fanfares) as 16-bit mono WAV data.
 public enum Synth {
-    public enum Wave: Sendable { case sine, bell, soft }
+    public enum Wave: Sendable { case sine, bell, soft, bubble }
 
     public struct Note: Sendable {
         public var freq: Double
@@ -161,6 +161,9 @@ public enum Synth {
                 case .bell:
                     v = (sin(2 * .pi * phase) + 0.35 * sin(4 * .pi * phase) + 0.12 * sin(2 * .pi * phase * 3.01))
                         / 1.47 * attack * exp(-tt * 6) * release
+                case .bubble:
+                    // A rising "bloop": pure tone, fast attack, quick watery decay.
+                    v = sin(2 * .pi * phase) * min(1, tt * 900) * exp(-tt * 28) * release
                 case .soft:
                     // Rounded triangle-ish tone for "wrong" buzzes.
                     v = (sin(2 * .pi * phase) + 0.3 * sin(6 * .pi * phase)) / 1.3 * attack * release * (1 - 0.5 * k)

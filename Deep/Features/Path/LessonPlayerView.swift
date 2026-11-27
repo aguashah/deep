@@ -74,7 +74,7 @@ struct LessonPlayerView: View {
                 Text("Unit \(unit.id) · \(unit.title)").font(.dp(14, .heavy)).textCase(.uppercase).tracking(1)
                     .foregroundStyle(Color.dpBlueLight)
             }
-            Text(lesson.title).font(.dp(34, .heavy)).foregroundStyle(.white)
+            Text(lesson.title).font(.dp(34, .heavy)).foregroundStyle(.white).rise(0.05)
             Card(fill: .dpBlueDeep) {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Goal", systemImage: "scope").font(.dp(13, .heavy)).textCase(.uppercase).tracking(1)
@@ -83,6 +83,7 @@ struct LessonPlayerView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .rise(0.15)
             HStack(spacing: 8) {
                 Pill(text: "\(exercises.count) steps", icon: "list.bullet")
                 Pill(text: "~\(minutes) min", icon: "clock")
@@ -102,6 +103,7 @@ struct LessonPlayerView: View {
                 withAnimation(.easeInOut(duration: 0.25)) { started = true }
             }
             .buttonStyle(.chunky)
+            .rise(0.3)
         }
         .padding(.horizontal, Metrics.gutter)
         .padding(.bottom, 12)
