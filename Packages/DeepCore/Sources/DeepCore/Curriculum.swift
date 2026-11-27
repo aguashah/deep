@@ -223,3 +223,45 @@ public enum Curriculum {
         return i == 0 || passed.contains(allLessons[i - 1].id) || passed.contains(id)
     }
 }
+
+/// Missed questions and failed exercises, collected for review.
+public enum PracticeDeck {
+    public static let lessonID = "deck"
+    /// How many deck items one review takes on.
+    public static let perReview = 6
+
+    /// A quiz you got wrong, or a timed exercise you scored under this on, goes into the deck.
+    public static let failBelow = 60
+
+    public static func shouldAdd(_ ref: ExerciseRef, score: Int) -> Bool {
+        switch ref.kind {
+        case .card: false
+        case .quiz: score < 100
+        default: score < failBelow
+        }
+    }
+
+    /// Builds a review lesson from deck items (oldest first).
+    /// Every quiz is preceded by its teaching card, and at most one hard session (table or max hold) is included.
+    public static func review(_ refs: [ExerciseRef]) -> Lesson? {
+        var items: [ExerciseRef] = []
+        var taught: Set<String> = []
+        var hardUsed = false
+        var taken = 0
+        for ref in refs where taken < perReview {
+            if ref.intensity >= .hard || ref.kind == .maxHold {
+                if hardUsed { continue }
+                hardUsed = true
+            }
+            if ref.kind == .quiz, let q = Content.quiz(ref.key), !taught.contains(q.tip) {
+                items.append(.card(q.tip))
+                taught.insert(q.tip)
+            }
+            items.append(ref)
+            taken += 1
+        }
+        guard taken > 0 else { return nil }
+        return Lesson(id: lessonID, title: "Practice deck", goal: "Go over the questions and exercises you missed. Get one right and it leaves the deck.",
+                      items: items, isCheckpoint: false)
+    }
+}

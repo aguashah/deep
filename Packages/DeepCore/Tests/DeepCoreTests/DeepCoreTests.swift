@@ -248,3 +248,26 @@ final class AudioTests: XCTestCase {
         XCTAssertLessThan(abs(one.last!), 0.001, "a bubble dies away")
     }
 }
+
+final class PracticeDeckTests: XCTestCase {
+    func testWhatGoesIntoTheDeck() {
+        XCTAssertTrue(PracticeDeck.shouldAdd(.quiz("urge"), score: 0))
+        XCTAssertFalse(PracticeDeck.shouldAdd(.quiz("urge"), score: 100))
+        XCTAssertTrue(PracticeDeck.shouldAdd(.co2(1), score: 40))
+        XCTAssertFalse(PracticeDeck.shouldAdd(.hold(50), score: 90))
+        XCTAssertFalse(PracticeDeck.shouldAdd(.card("urge"), score: 0))
+    }
+
+    func testReviewTeachesBeforeAskingAndLimitsHardSessions() {
+        let l = PracticeDeck.review([.quiz("urge"), .co2(2), .o2(2), .quiz("blackout"), .quiz("urge")])!
+        // Each quiz has its card before it (once per tip).
+        var taught: Set<String> = []
+        for item in l.items {
+            if item.kind == .card { taught.insert(item.key) }
+            if item.kind == .quiz { XCTAssertTrue(taught.contains(Content.quiz(item.key)!.tip), item.key) }
+        }
+        XCTAssertEqual(l.items.filter { $0.kind == .card && $0.key == "urge" }.count, 1)
+        XCTAssertEqual(l.items.filter { $0.intensity >= .hard }.count, 1, "one hard session per review")
+        XCTAssertNil(PracticeDeck.review([]))
+    }
+}

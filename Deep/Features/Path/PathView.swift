@@ -23,6 +23,7 @@ struct PathView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     if let u = user, !u.hasPB { baselineBanner.rise(0.05) }
+                    if let u = user, !u.deck.isEmpty { DeckCard(count: u.deck.count) { openDeck(u) }.rise(0.08) }
                     if let u = user { LoadCard(events: u.loadEvents, compact: true).rise(0.1) }
                     ForEach(Curriculum.units) { unit in unitSection(unit) }
                     Text("More of the deep coming soon").font(.dp(14, .bold)).foregroundStyle(Color.dpTextFaint)
@@ -58,6 +59,10 @@ struct PathView: View {
                 }
             }
         }
+    }
+
+    private func openDeck(_ u: UserProfile) {
+        if let l = PracticeDeck.review(u.deck.compactMap(\.ref)) { open(l) }
     }
 
     private func open(_ lesson: Lesson) {
@@ -120,8 +125,7 @@ struct PathView: View {
 
             ForEach(Array(unit.lessons.enumerated()), id: \.element.id) { i, lesson in
                 LessonNode(lesson: lesson,
-                           state: state(of: lesson),
-                           best: records.first { $0.lessonID == lesson.id }?.bestScore) { open(lesson) }
+                           state: state(of: lesson)) { open(lesson) }
                     .offset(x: zigzag(i))
                     .rise(index: i, step: 0.06, base: 0.1)
                     .id(lesson.id)
@@ -142,7 +146,6 @@ struct LessonNode: View {
     enum NodeState { case locked, open, current, done }
     let lesson: Lesson
     let state: NodeState
-    let best: Int?
     let action: () -> Void
     @State private var bounce = false
 
@@ -170,9 +173,6 @@ struct LessonNode: View {
             }
 
             Text(lesson.title).font(.dp(14, .heavy)).foregroundStyle(state == .locked ? Color.dpTextFaint : .white)
-            if let best, state == .done {
-                Text("Best \(best)").font(.dp(12, .bold)).foregroundStyle(Color.dpGold)
-            }
         }
     }
 
@@ -256,5 +256,30 @@ struct LoadCard: View {
             .background(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous).fill(Color.dpCard)
                 .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous).strokeBorder(color.opacity(0.35), lineWidth: 1.5)))
         }
+    }
+}
+
+/// "Practice deck · 3 to review" card, shown while the deck has anything in it.
+struct DeckCard: View {
+    let count: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: { Haptics.tap(); SFX.play(.tap); action() }) {
+            HStack(spacing: 14) {
+                Image(systemName: "rectangle.stack.fill").font(.dp(22, .heavy)).foregroundStyle(.black)
+                    .frame(width: 52, height: 52).background(Circle().fill(Color.dpGold))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Practice deck").font(.dp(18, .heavy)).foregroundStyle(.white)
+                    Text("\(count) to review").font(.dp(14, .semibold)).foregroundStyle(Color.dpTextDim)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.dp(16, .heavy)).foregroundStyle(Color.dpTextFaint)
+            }
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous).fill(Color.dpCard)
+                .overlay(RoundedRectangle(cornerRadius: Metrics.corner, style: .continuous).strokeBorder(Color.dpGold.opacity(0.35), lineWidth: 2)))
+        }
+        .buttonStyle(.plain)
     }
 }

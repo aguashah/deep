@@ -10,6 +10,8 @@ struct PracticeView: View {
     @State private var configuring: ExerciseKind?
     @State private var running: PracticeRun?
     @State private var pendingWarning: (LoadWarning, PracticeRun)?
+    @State private var deckLesson: Lesson?
+    @State private var pendingDeck: (LoadWarning, Lesson)?
 
     private let breathing: [ExerciseKind] = [.box, .belly, .relax, .fourSevenEight, .coherent, .recovery]
     private let holds: [ExerciseKind] = [.co2Table, .o2Table, .staticHold, .maxHold]
@@ -21,6 +23,9 @@ struct PracticeView: View {
                     Text("Free practice").font(.dp(32, .heavy)).foregroundStyle(.white)
                     Text("Train anything, any time. Tables and holds are built from your best: \(Format.mmss(user?.trainingPB ?? UserProfile.defaultPB))\(user?.hasPB == true ? "" : " (estimate)").")
                         .font(.dp(15, .semibold)).foregroundStyle(Color.dpTextDim)
+                    if let u = user, !u.deck.isEmpty {
+                        DeckCard(count: u.deck.count) { openDeck(u) }.rise(0.03)
+                    }
                     if let u = user { LoadCard(events: u.loadEvents, compact: true).rise(0.05) }
                     SectionTitle(text: "Breath holds").padding(.top, 4)
                     grid(holds)
@@ -51,8 +56,28 @@ struct PracticeView: View {
                 }
             }
         }
+        .sheet(isPresented: Binding(get: { pendingDeck != nil }, set: { if !$0 { pendingDeck = nil } })) {
+            if let (w, l) = pendingDeck {
+                LoadWarningView(warning: w, onRest: { pendingDeck = nil }) {
+                    pendingDeck = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { deckLesson = l }
+                }
+            }
+        }
+        .fullScreenCover(item: $deckLesson) { lesson in
+            LessonPlayerView(lesson: lesson, pb: user?.trainingPB ?? UserProfile.defaultPB)
+        }
         .fullScreenCover(item: $running) { run in
             PracticeSessionView(run: run, pb: user?.trainingPB ?? UserProfile.defaultPB)
+        }
+    }
+
+    private func openDeck(_ u: UserProfile) {
+        guard let l = PracticeDeck.review(u.deck.compactMap(\.ref)) else { return }
+        if let w = TrainingLoad.warningBeforeStarting(l.intensity, events: u.loadEvents, now: .now), !l.isTheory {
+            pendingDeck = (w, l)
+        } else {
+            deckLesson = l
         }
     }
 

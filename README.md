@@ -6,13 +6,25 @@
 
 A native iPhone app that trains your breath hold with short, game-like lessons: calm breathing, CO₂ and O₂ tables, timed holds and the science of diving. Ocean blue on black, chunky buttons, streaks and confetti.
 
+<p align="center">
+  <img src="docs/screenshots/splash.png" width="230" alt="Launch screen with rising bubbles">
+  <img src="docs/screenshots/path.png" width="230" alt="Lesson path">
+  <img src="docs/screenshots/breathing.png" width="230" alt="Breathing session">
+</p>
+<p align="center">
+  <img src="docs/screenshots/lesson.png" width="230" alt="Reading card in a theory lesson">
+  <img src="docs/screenshots/practice.png" width="230" alt="Free practice and practice deck">
+  <img src="docs/screenshots/ranks.png" width="230" alt="Ranks from Land Lubber to Beaked Whale">
+</p>
+
 > ⚠️ **Dry land only.** Every exercise is for sitting or lying down out of the water. Breath holding can cause blackouts with no warning. Never train in or near water alone.
 
 ## What it does
 
 | | Feature | Details |
 |:-:|:--|:--|
-| 🛤️ | **Lesson path** | 12 units, 72 lessons, Duolingo style: Surface · Safety First · Calm Mind · **Mind Over Matter** · Static Basics · CO₂ Tolerance · O₂ Tolerance · **Water Safety** · Dive Reflex · Train Like a Pro · **Ocean Smarts** · The Deep. The three bold units are reading and quizzes only. Every lesson goes read → quiz → exercise, and a test makes sure no quiz ever comes before the card that teaches it. |
+| 🛤️ | **Lesson path** | 12 units, 72 lessons, Duolingo style: Surface · Safety First · Calm Mind · **Mind Over Matter** · Static Basics · CO₂ Tolerance · O₂ Tolerance · **Water Safety** · Dive Reflex · Train Like a Pro · **Ocean Smarts** · The Deep. The three bold units are reading and quizzes only. Every lesson goes read → quiz → exercise, and a test makes sure no quiz ever comes before the card that teaches it. Finishing a lesson always moves you on: no scores to beat, no retry gate. |
+| 🗂️ | **Practice deck** | Every quiz you miss and every exercise you score under 60 on goes into a deck. Review it from the card on the path or in Practice: get one right and it leaves the deck. Reviews still show each question's card first, and take at most one hard session. |
 | 🫁 | **Exercises** | Belly breathing, box breathing, long exhale, 4-7-8, coherent breathing, recovery breaths, static holds, CO₂ tables, O₂ tables, PB attempts. Tables and holds scale to your personal best. |
 | 🫧 | **Session screen** | Soft, slowly morphing blobs in one colour (three layers, the outer ones trailing behind the core) that swell and shrink with each breath, with tiny bubbles drifting past while you hold. Nothing written on the orb, just one quiet line beneath it. Haptics and soft chimes so you can train with your eyes closed, 3-2-1 countdown before holds, screen stays awake. |
 | 🧘 | **Free practice** | Any exercise any time, with your own settings (box side length, table rounds and hold %, hold goal…). |
@@ -43,18 +55,24 @@ Packages/DeepCore/      pure logic + tests
 ## Run it
 
 ```bash
+git clone git@github.com:SlicingReaper/deep.git
+cd deep
 open Deep.xcodeproj
 ```
 
+Pick an iPhone simulator and press ▶︎.
+
 - **On your iPhone:** [docs/RUN_ON_IPHONE.md](docs/RUN_ON_IPHONE.md) (free Apple ID, 7-day signing).
+- **Friends without a Mac/Xcode:** `scripts/make_ipa.sh` builds an unsigned `.ipa`; they install it with AltStore → [docs/INSTALL_FOR_FRIENDS.md](docs/INSTALL_FOR_FRIENDS.md).
 - **Tests:** `cd Packages/DeepCore && swift test`.
 - **Regenerate the project** after adding files: `xcodegen generate`.
-- **Debug launch arguments:** `-demoData` (`-demoXP 3000` to preview a rank, `-demoLoad` for a busy day), `-inMemory`, `-tabPractice`, `-tabTips`, `-tabMe`, `-openRanks`, `-openLesson u5l2`, `-skipIntro`, `-autoStart`, `-fast` (10× clock). `scripts/sim.sh <args>` builds and launches on the simulator.
+- **Debug launch arguments:** `-noSplash`, `-demoData` (`-demoXP 3000` to preview a rank, `-demoLoad` for a busy day), `-inMemory`, `-tabPractice`, `-tabTips`, `-tabMe`, `-openRanks`, `-openLesson u5l2`, `-skipIntro`, `-autoStart`, `-fast` (10× clock). `scripts/sim.sh <args>` builds and launches on the simulator.
 
 ## Status
 
-**v0.4, running on my iPhone.** 0 warnings, 29 tests pass (including one that listens to 30 s of the music and fails on any click or crackle).
+**v0.5, running on my iPhone.** 0 warnings, 31 tests pass (including one that listens to 30 s of the music and fails on any click or crackle).
 
+- v0.5: practice deck for missed questions and exercises; lessons always move you on, no high scores on the path.
 - v0.4: lo-fi music instead of ocean sounds, realistic bubble sounds, music steps down in lessons and sessions instead of stopping, no crackle.
 - v0.3: calm blob breathing visual, bubble launch screen, entry animations everywhere, music plays with the silent switch on.
 - v0.2: one-colour orb, music and sound effects, 3 reading units (mind, water safety, ocean smarts), quizzes always after their card.

@@ -24,6 +24,7 @@ final class UserProfile {
     @Relationship(deleteRule: .cascade, inverse: \LessonRecord.owner) var lessonRecords: [LessonRecord]? = []
     @Relationship(deleteRule: .cascade, inverse: \HoldRecord.owner) var holdRecords: [HoldRecord]? = []
     @Relationship(deleteRule: .cascade, inverse: \LoadLog.owner) var loadLogs: [LoadLog]? = []
+    @Relationship(deleteRule: .cascade, inverse: \DeckItem.owner) var deckItems: [DeckItem]? = []
 
     init(name: String = "") { self.name = name }
 
@@ -43,6 +44,8 @@ final class UserProfile {
     var currentStreak: Int { Streak.current(streak: streak, lastDay: lastPracticeDay, now: .now) }
     var practisedToday: Bool { lastPracticeDay.map { Calendar.current.isDateInToday($0) } ?? false }
     var totalHoldTime: Double { holds.map(\.seconds).reduce(0, +) }
+    /// Practice deck, oldest first.
+    var deck: [DeckItem] { (deckItems ?? []).sorted { $0.addedAt < $1.addedAt } }
 }
 
 @Model
@@ -88,6 +91,22 @@ final class LoadLog {
     var intensity: Intensity { Intensity(rawValue: intensityRaw) ?? .light }
 }
 
+/// A missed question or failed exercise, waiting in the practice deck.
+@Model
+final class DeckItem {
+    var kindRaw: String = ""
+    var variant: Int = 0
+    var key: String = ""
+    var addedAt: Date = Date()
+    var misses: Int = 1
+    var owner: UserProfile?
+
+    init(_ ref: ExerciseRef) { kindRaw = ref.kind.rawValue; variant = ref.variant; key = ref.key }
+
+    var ref: ExerciseRef? { ExerciseKind(rawValue: kindRaw).map { ExerciseRef($0, variant, key: key) } }
+    func matches(_ r: ExerciseRef) -> Bool { r.kind.rawValue == kindRaw && r.variant == variant && r.key == key }
+}
+
 enum ModelSchema {
-    static let all: [any PersistentModel.Type] = [UserProfile.self, LessonRecord.self, HoldRecord.self, LoadLog.self]
+    static let all: [any PersistentModel.Type] = [UserProfile.self, LessonRecord.self, HoldRecord.self, LoadLog.self, DeckItem.self]
 }

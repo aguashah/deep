@@ -9,7 +9,7 @@ struct LessonPlayerView: View {
     @Environment(\.modelContext) private var ctx
     @Environment(\.dismiss) private var dismiss
     @State private var index = 0
-    @State private var scores: [Int] = []
+    @State private var scores: [(ExerciseRef, Int)] = []
     @State private var openHolds: [Double] = []
     @State private var outcome: LessonOutcome?
     @State private var confirmQuit = false
@@ -36,7 +36,7 @@ struct LessonPlayerView: View {
                     intro.transition(.opacity)
                 } else if index < exercises.count {
                     ExerciseView(exercise: exercises[index], pb: pb) { score, result in
-                        scores.append(score)
+                        scores.append((lesson.items[index], score))
                         if let r = result { openHolds += r.holds.filter { $0.planned == nil }.map(\.held) }
                         if index + 1 < exercises.count {
                             withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { index += 1 }
@@ -71,6 +71,10 @@ struct LessonPlayerView: View {
         let minutes = max(1, Int((exercises.reduce(0) { $0 + $1.estimatedDuration } / 60).rounded()))
         return VStack(alignment: .leading, spacing: 18) {
             Spacer()
+            if lesson.id == PracticeDeck.lessonID {
+                Label("Practice deck", systemImage: "rectangle.stack.fill").font(.dp(14, .heavy)).textCase(.uppercase).tracking(1)
+                    .foregroundStyle(Color.dpGold)
+            }
             if let unit {
                 Text("Unit \(unit.id) · \(unit.title)").font(.dp(14, .heavy)).textCase(.uppercase).tracking(1)
                     .foregroundStyle(Color.dpBlueLight)
@@ -111,8 +115,8 @@ struct LessonPlayerView: View {
     }
 
     private func finish() {
-        outcome = ProgressStore.record(lesson: lesson, scores: scores, openHolds: openHolds, ctx)
-        if outcome?.passed == true { Haptics.success() } else { Haptics.warning() }
+        outcome = ProgressStore.record(lesson: lesson, results: scores, openHolds: openHolds, ctx)
+        Haptics.success()
     }
 
     /// Retry straight away is only offered for lessons without holds: tired lungs need a rest first.

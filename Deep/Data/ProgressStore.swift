@@ -12,6 +12,10 @@ struct LessonOutcome {
     let streakBefore: Int
     let streakAfter: Int
     let isNewBest: Bool
+    /// Items added to the practice deck by this lesson (or cleared from it, for a deck review).
+    var deckAdded = 0
+    var deckCleared = 0
+    var isDeckReview = false
     var longestHold: Double = 0
     var newPB: Double? = nil
     var rankBefore: Rank = .forXP(0)
@@ -107,19 +111,33 @@ enum ProgressStore {
 
     // MARK: Lessons
 
-    static func record(lesson: Lesson, scores: [Int], openHolds: [Double], _ ctx: ModelContext) -> LessonOutcome {
-        let avg = scores.isEmpty ? 0 : scores.reduce(0, +) / scores.count
-        let passed = avg >= lesson.passThreshold
+    /// Finishing a lesson always moves you on. Misses go into the practice deck instead of blocking the path.
+    static func record(lesson: Lesson, results: [(ExerciseRef, Int)], openHolds: [Double], _ ctx: ModelContext) -> LessonOutcome {
+        let graded = results.filter { $0.0.kind != .card }
+        let avg = graded.isEmpty ? 100 : graded.map(\.1).reduce(0, +) / graded.count
+        let passed = true
         let user = profile(ctx)
+        let isDeck = lesson.id == PracticeDeck.lessonID
+        var added = 0, cleared = 0
 
-        let rec = user.records.first { $0.lessonID == lesson.id }
-            ?? { let r = LessonRecord(lessonID: lesson.id); ctx.insert(r); r.owner = user; return r }()
-        let isNewBest = avg > rec.bestScore && rec.attempts > 0
-        rec.attempts += 1
-        rec.lastScore = avg
-        rec.bestScore = max(rec.bestScore, avg)
-        rec.lastPlayed = .now
-        if passed && !rec.passed { rec.passed = true; user.lessonsCompleted += 1 }
+        if isDeck {
+            for (ref, score) in graded {
+                guard let item = user.deck.first(where: { $0.matches(ref) }) else { continue }
+                if PracticeDeck.shouldAdd(ref, score: score) { item.misses += 1 } else { ctx.delete(item); cleared += 1 }
+            }
+        } else {
+            let rec = user.records.first { $0.lessonID == lesson.id }
+                ?? { let r = LessonRecord(lessonID: lesson.id); ctx.insert(r); r.owner = user; return r }()
+            rec.attempts += 1
+            rec.lastScore = avg
+            rec.bestScore = max(rec.bestScore, avg)
+            rec.lastPlayed = .now
+            if !rec.passed { rec.passed = true; user.lessonsCompleted += 1 }
+            for (ref, score) in graded where PracticeDeck.shouldAdd(ref, score: score) {
+                if let existing = user.deck.first(where: { $0.matches(ref) }) { existing.misses += 1 }
+                else { let d = DeckItem(ref); ctx.insert(d); d.owner = user; added += 1 }
+            }
+        }
 
         var newPB: Double?
         for h in openHolds { if let pb = logHold(h, source: lesson.items.contains { $0.kind == .maxHold } ? "test" : "lesson", ctx) { newPB = pb } }
@@ -132,7 +150,8 @@ enum ProgressStore {
         try? ctx.save()
         return LessonOutcome(title: lesson.title, isCheckpoint: lesson.isCheckpoint, average: avg, passed: passed,
                              passThreshold: lesson.passThreshold, xpGained: xp,
-                             streakBefore: streak.before, streakAfter: streak.after, isNewBest: isNewBest,
+                             streakBefore: streak.before, streakAfter: streak.after, isNewBest: false,
+                             deckAdded: added, deckCleared: cleared, isDeckReview: isDeck,
                              longestHold: openHolds.max() ?? 0, newPB: newPB, rankBefore: rankBefore, rankAfter: user.rank)
     }
 
@@ -159,6 +178,7 @@ enum ProgressStore {
         for r in p.records { ctx.delete(r) }
         for h in p.holdRecords ?? [] { ctx.delete(h) }
         for l in p.loadLogs ?? [] { ctx.delete(l) }
+        for d in p.deckItems ?? [] { ctx.delete(d) }
         p.xp = 0; p.streak = 0; p.bestStreak = 0; p.lastPracticeDay = nil; p.lessonsCompleted = 0; p.themeTierRaw = 0; p.pbSeconds = 0
         try? ctx.save()
     }
@@ -170,6 +190,7 @@ enum ProgressStore {
         try? ctx.delete(model: LessonRecord.self)
         try? ctx.delete(model: HoldRecord.self)
         try? ctx.delete(model: LoadLog.self)
+        try? ctx.delete(model: DeckItem.self)
         let p = UserProfile(name: "Alex")
         p.isActive = true; p.acceptedSafety = true; p.hasOnboarded = true
         ctx.insert(p)
@@ -194,6 +215,7 @@ enum ProgressStore {
                 let l = LoadLog(intensity: i, isLesson: true, date: Date().addingTimeInterval(-m * 60)); ctx.insert(l); l.owner = p
             }
         }
+        for r in [ExerciseRef.quiz("hyperventilate"), .quiz("box"), .hold(55)] { let d = DeckItem(r); ctx.insert(d); d.owner = p }
         p.xp = Int(DebugArgs.value("-demoXP") ?? "") ?? 215; p.streak = 5; p.bestStreak = 9; p.lessonsCompleted = 14
         p.themeTierRaw = p.rank.tier.rawValue
         p.lastPracticeDay = cal.date(byAdding: .day, value: -1, to: .now)

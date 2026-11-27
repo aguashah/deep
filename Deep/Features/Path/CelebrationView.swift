@@ -48,6 +48,10 @@ struct CelebrationView: View {
                     if outcome.streakAfter > outcome.streakBefore && outcome.streakAfter > 1 {
                         Text("🔥 \(outcome.streakAfter)-day streak!").font(.dp(18, .heavy)).foregroundStyle(Color.dpOrange)
                     }
+                    if outcome.deckAdded > 0 && !outcome.isDeckReview {
+                        banner("rectangle.stack.fill", .dpGold, "Added to your practice deck",
+                               "Review them from the card on the path or in Practice. Get one right and it leaves the deck.")
+                    }
                     restCard
                 }
                 .padding(.bottom, 20)
@@ -83,12 +87,18 @@ struct CelebrationView: View {
     }
     private var headline: String {
         if isPractice { return outcome.newPB != nil ? "New record!" : "Session done!" }
-        return outcome.passed ? "Lesson complete!" : "Almost there"
+        if outcome.isDeckReview { return "Deck reviewed!" }
+        return "Lesson complete!"
     }
     private var subline: String {
         if isPractice { return outcome.title }
-        if !outcome.passed { return "Score \(outcome.passThreshold)+ to unlock the next lesson. Rest a little, then try again." }
-        return outcome.isNewBest ? "New best score on this lesson." : "Every calm breath counts."
+        if outcome.isDeckReview {
+            return outcome.deckCleared > 0 ? "\(outcome.deckCleared) cleared from your deck." : "Those stay in the deck for next time."
+        }
+        if outcome.deckAdded > 0 {
+            return "\(outcome.deckAdded) to practise again later. \(outcome.deckAdded == 1 ? "It's" : "They're") in your practice deck."
+        }
+        return "Every calm breath counts."
     }
 
     /// Rest advice: a break nudge after several lessons, or a stronger note on a heavy day.
