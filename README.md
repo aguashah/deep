@@ -1,5 +1,7 @@
 # 🌊 Deep — hold your breath longer
 
+**▶ [See it in action](https://slicingreaper.github.io/deep/)**: screenshots and a tour. Run it yourself with Xcode (below).
+
 ![iOS 18+](https://img.shields.io/badge/iOS-18%2B-1E90FF?style=flat-square&logo=apple&logoColor=white&labelColor=000000) ![SwiftUI](https://img.shields.io/badge/SwiftUI-native-1E90FF?style=flat-square&logo=swift&logoColor=white&labelColor=000000) ![Vibecoded](https://img.shields.io/badge/vibecoded-with%20Claude-ff5ad9?style=flat-square&labelColor=000000)
 
 > 🤖 **Vibecoded.** Built by AI ([Claude](https://claude.ai)) from my prompts. I decide what it does and test it on my iPhone. Treat it as a prototype, not production software.
